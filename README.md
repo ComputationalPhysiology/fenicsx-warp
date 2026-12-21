@@ -24,8 +24,9 @@ the prefix `warp_hyperelastic_` or `warp_laplace_` are read as well. If the solv
 import warp
 
 try:
-    warp.warp_mesh(mesh, points_mean, points_target,
-                   petsc_options={"ksp_type": "preonly", "pc_type": "lu"})
+    warp.warp_mesh(
+        mesh, points_mean, points_target, petsc_options={"ksp_type": "preonly", "pc_type": "lu"}
+    )
 except warp.ConvergenceError as e:
     print(e)  # e.g. "SNES (warp_hyperelastic_) did not converge: DIVERGED_LINE_SEARCH (-6) ..."
 ```
