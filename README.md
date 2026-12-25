@@ -30,5 +30,11 @@ except warp.ConvergenceError as e:
     print(e)  # e.g. "SNES (warp_hyperelastic_) did not converge: DIVERGED_LINE_SEARCH (-6) ..."
 ```
 
+## Tetrahedra and hexahedra
+`warp_mesh` works on tetrahedral and hexahedral meshes. `quadrature_degree` sets the quadrature
+degree of the solver's forms. By default it is UFL's estimate on tetrahedra, which integrates the
+forms exactly, and 4 on hexahedra, where UFL would estimate degree 14 to 20 for the hyperelastic
+forms (over 1000 points per cell, minutes of assembly on a heart mesh).
+
 ## License
 This project is licensed under the MIT License - see the LICENSE file for details.

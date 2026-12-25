@@ -86,6 +86,7 @@ def warp_mesh(
     clip_origin: tuple[float, float, float] | np.ndarray | None = None,
     clip_normal: tuple[float, float, float] | np.ndarray | None = None,
     petsc_options: dict | None = None,
+    quadrature_degree: int | None = None,
 ):
     """
     Warps a given mesh from a mean shape to a target shape using PDE-based deformation.
@@ -108,6 +109,9 @@ def warp_mesh(
     petsc_options : dict, optional
         PETSc options passed to the solver of `solver_method`; see
         :func:`warp.models.solve_hyperelastic` and :func:`warp.models.solve_laplace`.
+    quadrature_degree : int, optional
+        Quadrature degree of the solver's forms. By default UFL's estimate on simplices and 4 on
+        quadrilaterals and hexahedra; see :func:`warp.models.default_quadrature_degree`.
 
     Raises
     ------
@@ -147,9 +151,13 @@ def warp_mesh(
     )
     # 3. Solve PDE
     if solver_method == "hyperelastic":
-        u_solution = models.solve_hyperelastic(domain, V, bc, petsc_options=petsc_options)
+        u_solution = models.solve_hyperelastic(
+            domain, V, bc, petsc_options=petsc_options, quadrature_degree=quadrature_degree
+        )
     elif solver_method == "laplace":
-        u_solution = models.solve_laplace(domain, V, bc, petsc_options=petsc_options)
+        u_solution = models.solve_laplace(
+            domain, V, bc, petsc_options=petsc_options, quadrature_degree=quadrature_degree
+        )
     else:
         raise ValueError("Invalid solver method. Choose 'hyperelastic' or 'laplace'.")
 
