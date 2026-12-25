@@ -135,3 +135,73 @@ def test_hyperelastic_reads_global_options_with_its_prefix(stretch_data):
             warp_mesh(domain, points_mean, points_target, solver_method="hyperelastic")
     finally:
         opts.delValue("warp_hyperelastic_snes_max_it")
+
+
+@pytest.fixture
+def hex_stretch_data():
+    """The stretch of `stretch_data` on a 3x3x3 unit cube of hexahedra."""
+    from dolfinx.mesh import CellType
+
+    domain = create_unit_cube(MPI.COMM_WORLD, 3, 3, 3, CellType.hexahedron)
+    points_mean = (
+        np.array(np.meshgrid([0.0, 0.5, 1.0], [0.0, 0.5, 1.0], [0.0, 0.5, 1.0])).reshape(3, -1).T
+    )
+    return domain, points_mean, 1.3 * points_mean
+
+
+def test_default_quadrature_degree_estimates_on_simplices_and_is_4_on_hexahedra():
+    from dolfinx.mesh import CellType
+
+    from warp.models import default_quadrature_degree
+
+    tet = create_unit_cube(MPI.COMM_WORLD, 1, 1, 1, CellType.tetrahedron)
+    hexa = create_unit_cube(MPI.COMM_WORLD, 1, 1, 1, CellType.hexahedron)
+    assert default_quadrature_degree(tet) is None
+    assert default_quadrature_degree(hexa) == 4
+
+
+@pytest.mark.parametrize("solver_method", ["laplace", "hyperelastic"])
+def test_warp_hexahedral_mesh(hex_stretch_data, solver_method):
+    """Warping works on hexahedra."""
+    domain, points_mean, points_target = hex_stretch_data
+    warp_mesh(domain, points_mean, points_target, solver_method=solver_method)
+    assert np.allclose(domain.geometry.x.max(axis=0), [1.3, 1.3, 1.3], atol=1e-2)
+
+
+@pytest.mark.parametrize("solver_method", ["laplace", "hyperelastic"])
+def test_quadrature_degree_reaches_the_form(solver_method):
+    """One point per hexahedron under-integrates the forms, so the warped mesh differs from the one
+    at the default degree."""
+    from dolfinx.mesh import CellType
+
+    grid = [0.0, 0.5, 1.0]
+    points_mean = np.array(np.meshgrid(grid, grid, grid)).reshape(3, -1).T
+    points_target = points_mean + 0.1 * np.sin(np.pi * points_mean[:, [1, 2, 0]])
+    coords = []
+    for degree in (1, None):
+        domain = create_unit_cube(MPI.COMM_WORLD, 3, 3, 3, CellType.hexahedron)
+        warp_mesh(
+            domain,
+            points_mean,
+            points_target,
+            solver_method=solver_method,
+            quadrature_degree=degree,
+        )
+        coords.append(domain.geometry.x.copy())
+    assert not np.allclose(coords[0], coords[1])
+
+
+def test_default_quadrature_degree_on_hexahedra_is_4():
+    """On hexahedra UFL estimates degree 14 (residual) to 20 (Jacobian) for the hyperelastic forms:
+    1331 points per cell, minutes of assembly on a heart mesh. The default is degree 4 instead."""
+    from dolfinx.mesh import CellType
+
+    grid = [0.0, 0.5, 1.0]
+    points_mean = np.array(np.meshgrid(grid, grid, grid)).reshape(3, -1).T
+    points_target = points_mean + 0.1 * np.sin(np.pi * points_mean[:, [1, 2, 0]])
+    coords = []
+    for degree in (None, 4):
+        domain = create_unit_cube(MPI.COMM_WORLD, 3, 3, 3, CellType.hexahedron)
+        warp_mesh(domain, points_mean, points_target, quadrature_degree=degree)
+        coords.append(domain.geometry.x.copy())
+    assert np.array_equal(coords[0], coords[1])

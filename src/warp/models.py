@@ -9,6 +9,23 @@ import ufl
 logger = logging.getLogger(__name__)
 
 
+_SIMPLICES = ("interval", "triangle", "tetrahedron")
+
+
+def default_quadrature_degree(domain: dolfinx.mesh.Mesh) -> int | None:
+    """The quadrature degree used when none is given: None (UFL's estimate) on simplices, where
+    the forms are integrated exactly at low degree, and 4 on quadrilaterals and hexahedra, where
+    UFL estimates degree 14 to 20 for the hyperelastic forms (over 1000 points per cell)."""
+    return None if domain.topology.cell_type.name in _SIMPLICES else 4
+
+
+def _dx(domain: dolfinx.mesh.Mesh, quadrature_degree: int | None) -> ufl.Measure:
+    """The cell measure with `quadrature_degree`, or the default for the cell type if None."""
+    degree = default_quadrature_degree(domain) if quadrature_degree is None else quadrature_degree
+    metadata = {} if degree is None else {"quadrature_degree": degree}
+    return ufl.Measure("dx", domain=domain, metadata=metadata)
+
+
 class ConvergenceError(RuntimeError):
     """Raised when the PETSc solver of a warp does not converge."""
 
@@ -49,6 +66,7 @@ def solve_laplace(
     V: dolfinx.fem.FunctionSpace,
     bc: dolfinx.fem.DirichletBC,
     petsc_options: dict | None = None,
+    quadrature_degree: int | None = None,
 ) -> dolfinx.fem.Function:
     """
     Solves the linear Laplace equation for mesh warping.
@@ -65,6 +83,8 @@ def solve_laplace(
         PETSc options for the linear solver (KSP), merged over the default
         ``{"ksp_type": "preonly", "pc_type": "lu"}``. Global PETSc options with the
         prefix ``warp_laplace_`` are read as well.
+    quadrature_degree : int, optional
+        Quadrature degree of the forms; by default :func:`default_quadrature_degree`.
 
     Returns
     -------
@@ -79,10 +99,11 @@ def solve_laplace(
     logger.info("Setting up Linear Laplace PDE...")
     u = ufl.TrialFunction(V)
     v = ufl.TestFunction(V)
-    a = ufl.inner(ufl.grad(u), ufl.grad(v)) * ufl.dx
+    dx = _dx(domain, quadrature_degree)
+    a = ufl.inner(ufl.grad(u), ufl.grad(v)) * dx
     L = (
         ufl.inner(dolfinx.fem.Constant(domain, dolfinx.default_scalar_type((0.0, 0.0, 0.0))), v)
-        * ufl.dx
+        * dx
     )
 
     logger.info("Solving linear Laplace warping...")
@@ -100,7 +121,15 @@ def solve_laplace(
     return u_solution
 
 
-def solve_hyperelastic(domain, V, bc, E=1.0e4, nu=0.45, petsc_options: dict | None = None):
+def solve_hyperelastic(
+    domain,
+    V,
+    bc,
+    E=1.0e4,
+    nu=0.45,
+    petsc_options: dict | None = None,
+    quadrature_degree: int | None = None,
+):
     """
     Solves a non-linear Neo-Hookean hyperelastic model to prevent element inversion.
 
@@ -121,6 +150,8 @@ def solve_hyperelastic(domain, V, bc, E=1.0e4, nu=0.45, petsc_options: dict | No
         ``{"snes_linesearch_type": "basic", "ksp_type": "preonly", "pc_type": "lu"}``.
         By default PETSc's defaults (Newton with a backtracking line search). Global
         PETSc options with the prefix ``warp_hyperelastic_`` are read as well.
+    quadrature_degree : int, optional
+        Quadrature degree of the forms; by default :func:`default_quadrature_degree`.
 
     Returns
     -------
@@ -150,7 +181,7 @@ def solve_hyperelastic(domain, V, bc, E=1.0e4, nu=0.45, petsc_options: dict | No
     # Neo-Hookean Strain Energy
     Ic = ufl.variable(ufl.tr(C))
     psi = (mu / 2) * (Ic - d) - mu * ufl.ln(J) + (lmbda / 2) * (ufl.ln(J)) ** 2
-    Pi = psi * ufl.dx
+    Pi = psi * _dx(domain, quadrature_degree)
 
     # Define the Non-Linear Residual
     residual = ufl.derivative(Pi, u, v)
