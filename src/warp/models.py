@@ -26,6 +26,42 @@ def _dx(domain: dolfinx.mesh.Mesh, quadrature_degree: int | None) -> ufl.Measure
     return ufl.Measure("dx", domain=domain, metadata=metadata)
 
 
+def solver_options(prefix: str, petsc_options: dict | None) -> dict:
+    """The PETSc options a warp's solver gets: `petsc_options`, plus a direct solve
+    (``ksp_type=preonly``, ``pc_type=lu``, with MUMPS when PETSc has it) unless a linear solver
+    is chosen, in `petsc_options` or as a global option with `prefix` (``ksp_type`` or
+    ``pc_type``). A direct solve is robust and reproducible on the small template meshes a warp
+    is used for; PETSc's default GMRES with ILU fails at random on hexahedral meshes. For meshes
+    of millions of cells, where a direct solve needs much memory, choose an iterative solver."""
+    options = dict(petsc_options or {})
+    chosen = any(
+        key in options or PETSc.Options().hasName(prefix + key) for key in ("ksp_type", "pc_type")
+    )
+    if chosen:
+        return options
+    direct = {"ksp_type": "preonly", "pc_type": "lu"}
+    if PETSc.Sys.hasExternalPackage("mumps"):
+        direct["pc_factor_mat_solver_type"] = "mumps"
+    return {**direct, **options}
+
+
+def _restore_options(prefix: str, options: dict, before: dict[str, str]) -> None:
+    """Undo what dolfinx did to PETSc's global options for a solver: it writes `options` there
+    with `prefix` and leaves them. New ones are removed; ones the user had set get their value
+    back."""
+    opts = PETSc.Options()
+    for key in options:
+        name = prefix + key
+        if name in before:
+            opts.setValue(name, before[name])
+        elif opts.hasName(name):
+            opts.delValue(name)
+
+
+def _global_options(prefix: str) -> dict[str, str]:
+    return {k: v for k, v in PETSc.Options().getAll().items() if k.startswith(prefix)}
+
+
 class ConvergenceError(RuntimeError):
     """Raised when the PETSc solver of a warp does not converge."""
 
@@ -80,9 +116,9 @@ def solve_laplace(
     bc : dolfinx.fem.DirichletBC
         The Dirichlet boundary condition prescribing the displacement.
     petsc_options : dict, optional
-        PETSc options for the linear solver (KSP), merged over the default
-        ``{"ksp_type": "preonly", "pc_type": "lu"}``. Global PETSc options with the
-        prefix ``warp_laplace_`` are read as well.
+        PETSc options for the linear solver (KSP). By default a direct solve (see
+        :func:`solver_options`). Global PETSc options with the prefix ``warp_laplace_`` are
+        read as well.
     quadrature_degree : int, optional
         Quadrature degree of the forms; by default :func:`default_quadrature_degree`.
 
@@ -107,13 +143,12 @@ def solve_laplace(
     )
 
     logger.info("Solving linear Laplace warping...")
+    prefix = "warp_laplace_"
+    options, before = solver_options(prefix, petsc_options), _global_options(prefix)
     problem = dolfinx.fem.petsc.LinearProblem(
-        a,
-        L,
-        bcs=[bc],
-        petsc_options={"ksp_type": "preonly", "pc_type": "lu", **(petsc_options or {})},
-        petsc_options_prefix="warp_laplace_",
+        a, L, bcs=[bc], petsc_options=options, petsc_options_prefix=prefix
     )
+    _restore_options(prefix, options, before)
     u_solution = problem.solve()
     check_convergence(problem.solver)
     assert isinstance(u_solution, dolfinx.fem.Function)  # a single form gives a single function
@@ -147,9 +182,10 @@ def solve_hyperelastic(
         Poisson's ratio of the hyperelastic material, by default 0.45.
     petsc_options : dict, optional
         PETSc options for the nonlinear solver (SNES) and its linear solver, e.g.
-        ``{"snes_linesearch_type": "basic", "ksp_type": "preonly", "pc_type": "lu"}``.
-        By default PETSc's defaults (Newton with a backtracking line search). Global
-        PETSc options with the prefix ``warp_hyperelastic_`` are read as well.
+        ``{"snes_linesearch_type": "basic"}`` or ``{"ksp_type": "cg", "pc_type": "gamg"}``.
+        By default Newton with a backtracking line search and a direct solve of each step
+        (see :func:`solver_options`). Global PETSc options with the prefix
+        ``warp_hyperelastic_`` are read as well.
     quadrature_degree : int, optional
         Quadrature degree of the forms; by default :func:`default_quadrature_degree`.
 
@@ -188,13 +224,12 @@ def solve_hyperelastic(
 
     # Passing a dict (even an empty one) makes dolfinx call setFromOptions,
     # so global options with the prefix are read too
+    prefix = "warp_hyperelastic_"
+    options, before = solver_options(prefix, petsc_options), _global_options(prefix)
     problem = dolfinx.fem.petsc.NonlinearProblem(
-        residual,
-        u,
-        bcs=[bc],
-        petsc_options_prefix="warp_hyperelastic_",
-        petsc_options=dict(petsc_options or {}),
+        residual, u, bcs=[bc], petsc_options_prefix=prefix, petsc_options=options
     )
+    _restore_options(prefix, options, before)
 
     logger.info("Solving non-linear hyperelastic warping...")
     u_solution = problem.solve()
