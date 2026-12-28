@@ -5,7 +5,7 @@ or a DOLFINx image. fenicsx-warp itself is on PyPI only. Ask before installing a
 
 ```bash
 conda install -c conda-forge fenics-dolfinx python-gmsh
-python3 -m pip install fenicsx-warp
+python3 -m pip install "fenicsx-warp>=0.3.1"
 ```
 
 The atlas example also needs `ukb-atlas`.

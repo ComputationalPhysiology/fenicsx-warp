@@ -23,8 +23,11 @@ Reference files (read when a step needs them):
 python3 -c "import dolfinx, warp, importlib.metadata as m; print(dolfinx.__version__, m.version('fenicsx-warp'), warp.warp_mesh)"
 ```
 
-This skill describes fenicsx-warp 0.3. If the import fails, or `warp` has no `warp_mesh`, go to
-[install.md](install.md). Ask before you install anything.
+This skill describes fenicsx-warp 0.3.1 and needs that version or newer: before it, the hyperelastic
+solver used an iterative linear solver by default, which fails at random on hexahedral meshes. If the
+version is older, offer to upgrade, or pass `petsc_options={"ksp_type": "preonly", "pc_type": "lu"}`.
+If the import fails, or `warp` has no `warp_mesh`, go to [install.md](install.md). Ask before you
+install anything.
 
 ## Step 2: Interview the user
 
@@ -32,8 +35,9 @@ Skip a topic when the answer is clear or would not change what you do.
 
 1. **The template**: which mesh, its unit, and whether it is linear (it has to be).
 2. **The points.** Point `i` of the reference must be the same anatomical point as point `i` of the
-   target, and the reference must lie on the template's surface, in its unit. Without that
-   correspondence this package cannot help: mesh each shape by itself instead.
+   target, and the reference must lie on the template's surface, in its unit. For a clipped template,
+   the points beyond the clip plane are the exception: they have no surface near them, but keep them.
+   Without that correspondence this package cannot help: mesh each shape by itself instead.
 3. **The shapes**: how many, and how far from the template.
 4. **A flat base** that must stay flat?
 
@@ -75,10 +79,13 @@ For hearts of the UK Biobank atlas, follow the example in [warping.md](warping.m
 
 ## Step 5: Check, then hand over
 
-1. No cell is inverted: the Jacobian determinant has one sign everywhere, and the volume is
-   plausible for the target.
+1. No cell is inverted: in each cell the Jacobian determinant has the same sign as in that cell of
+   the template (on hexahedra, check several points per cell), and the volume is plausible for the
+   target. Do not ask for one sign everywhere: a valid mesh can mix orientations, for example after
+   refinement.
 2. The surface fits: the distance from the target points to the warped surface is small compared
-   with the element size.
+   with the element size. For a clipped template, leave out the points whose reference lies on or
+   beyond the clip plane.
 3. A base that should be flat is flat.
 4. Fibers, coordinates and regions are computed again on the warped mesh. The tags stay valid.
 

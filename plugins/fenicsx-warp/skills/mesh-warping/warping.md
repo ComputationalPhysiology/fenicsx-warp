@@ -61,3 +61,31 @@ Both solvers use a direct solve (MUMPS when PETSc has it), which is robust up to
 cells. For larger meshes use `petsc_options={"ksp_type": "cg", "pc_type": "gamg"}`. If Newton's method
 fails, try `petsc_options={"snes_linesearch_type": "basic"}`, or warp in two steps through a shape
 halfway. `quadrature_degree` rarely needs changing.
+
+## Two steps through a halfway shape
+
+Start from the template. The halfway points are the target of the first step and the reference of the
+second:
+
+```python
+halfway = (mean + target) / 2
+warp.warp_mesh(mesh, mean, halfway)
+warp.warp_mesh(mesh, halfway, target)
+```
+
+With a flat base, the first step also moves the base plane. Pass the moved plane to the second step:
+with the old `clip_origin` the base is no longer held flat, and there is no warning.
+
+```python
+import numpy as np
+
+normal = np.asarray(clip_normal) / np.linalg.norm(clip_normal)
+base = np.abs((mesh.geometry.x - clip_origin) @ normal) < 0.01  # before the first step
+
+halfway = (mean + target) / 2
+warp.warp_mesh(mesh, mean, halfway, clip_origin=clip_origin, clip_normal=clip_normal)
+moved_origin = mesh.geometry.x[base].mean(axis=0)
+warp.warp_mesh(mesh, halfway, target, clip_origin=moved_origin, clip_normal=clip_normal)
+```
+
+If the second step fails, the mesh is left at the halfway shape: restore the template.
