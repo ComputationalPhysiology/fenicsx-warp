@@ -11,6 +11,15 @@ Traditional mesh generation for Statistical Shape Models (SSMs) often fails at e
 python3 -m pip install fenicsx-warp
 ```
 
+### Docker
+
+Releases after 0.3.1 are also published as a Docker image (amd64 and arm64), based on the DOLFINx
+image:
+
+```
+docker run --rm -it -v $PWD:/home/shared -w /home/shared ghcr.io/computationalphysiology/fenicsx-warp:latest
+```
+
 ### AI agent skill
 
 fenicsx-warp ships an [agent skill](https://agentskills.io) that helps you warp a template
