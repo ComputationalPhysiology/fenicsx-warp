@@ -1,0 +1,16 @@
+{
+  "name": "fenicsx-warp",
+  "owner": {
+    "name": "Henrik Finsberg"
+  },
+  "metadata": {
+    "description": "Agent skill for fenicsx-warp"
+  },
+  "plugins": [
+    {
+      "name": "fenicsx-warp",
+      "source": "./plugins/fenicsx-warp",
+      "description": "Warp a template mesh onto other shapes with fenicsx-warp"
+    }
+  ]
+}

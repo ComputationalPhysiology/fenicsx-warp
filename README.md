@@ -11,6 +11,28 @@ Traditional mesh generation for Statistical Shape Models (SSMs) often fails at e
 python3 -m pip install fenicsx-warp
 ```
 
+### AI agent skill
+
+fenicsx-warp ships an [agent skill](https://agentskills.io) that helps you warp a template
+mesh onto other shapes: it checks your environment and that your points correspond, asks for the
+shapes, the solver and whether the base must stay flat, and warps and checks the meshes. It also
+points to the skills of the related packages, e.g. for the template mesh or the fibers.
+
+- **Claude Code:** `/plugin marketplace add ComputationalPhysiology/fenicsx-warp` then
+  `/plugin install fenicsx-warp@fenicsx-warp`
+- **Other agents** (Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, ...):
+  `npx skills add ComputationalPhysiology/fenicsx-warp --skill mesh-warping`
+- **Manually:** copy [`plugins/fenicsx-warp/skills/mesh-warping`](https://github.com/ComputationalPhysiology/fenicsx-warp/tree/main/plugins/fenicsx-warp/skills/mesh-warping)
+  into your agent's skills directory (e.g. `~/.claude/skills/`).
+
+Then ask for what you want in plain words, for example
+
+> Warp the mean heart mesh onto ten shapes of the UK Biobank atlas
+
+and the agent loads the skill on its own; or invoke it explicitly (`/fenicsx-warp:mesh-warping` in Claude Code,
+`/mesh-warping` if you copied the folder). Update it with `/plugin marketplace update fenicsx-warp` or
+`npx skills update`.
+
 ## Quick Start
 See example in the [documentation](https://computationalphysiology.github.io/fenicsx-warp).
 

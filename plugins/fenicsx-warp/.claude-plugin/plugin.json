@@ -1,0 +1,19 @@
+{
+  "name": "fenicsx-warp",
+  "description": "Warp a template volume mesh onto the shapes of a statistical shape model with fenicsx-warp: it checks the environment and the point correspondence, asks for the shapes and the solver, and warps and checks the meshes",
+  "author": {
+    "name": "Henrik Finsberg"
+  },
+  "homepage": "https://github.com/ComputationalPhysiology/fenicsx-warp",
+  "repository": "https://github.com/ComputationalPhysiology/fenicsx-warp",
+  "license": "MIT",
+  "keywords": [
+    "cardiac",
+    "mesh",
+    "warping",
+    "morphing",
+    "shape-model",
+    "fenicsx",
+    "dolfinx"
+  ]
+}
