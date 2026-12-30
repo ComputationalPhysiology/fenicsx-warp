@@ -64,8 +64,9 @@ unchanged.
 import warp
 
 try:
-    warp.warp_mesh(mesh, points_mean, points_target,
-                   petsc_options={"snes_linesearch_type": "basic"})
+    warp.warp_mesh(
+        mesh, points_mean, points_target, petsc_options={"snes_linesearch_type": "basic"}
+    )
 except warp.ConvergenceError as e:
     print(e)  # e.g. "SNES (warp_hyperelastic_) did not converge: DIVERGED_LINE_SEARCH (-6) ..."
 ```
